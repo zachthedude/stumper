@@ -4,7 +4,7 @@
 
 Play it: **https://zachthedude.github.io/stumper/** (no sign-in, nothing to install, about ten minutes)
 
-![Stumper's home page: a falling-balls experiment next to two bots stamped TRAPPED](images/home.png)
+![Stumper's home page: Hugo the bot stands in front of the word stumper, with the rest of the class in a row below](images/home.png)
 
 Each bot in Stumper believes one real physics misconception and follows it exactly. Hugo thinks heavier things fall faster. Wendy thinks a wider swing takes longer. Your job is to set up an experiment that catches them out. You can't trap a misconception you don't understand, so building the trap is how you learn the physics.
 
@@ -111,6 +111,8 @@ node test.mjs
 | `levels.js` | Topics, bots, levels, reasons, hints and the before/after check, as pure functions |
 | `scenes.js` | The canvas animations, one per topic, drawn from the student's numbers |
 | `app.js` | Pages, the run sequence, stamps, question bank, report and teacher view |
+| `home.js` | The home page: pick a bot from the class, each with its own colour theme, and start its level |
+| `faces.js` | The bot drawings, shared by the levels and the home page |
 | `style.css` | The look: navy ink on cool paper, with red used only for marking |
 | `test.mjs` | The solver and physics checks |
 

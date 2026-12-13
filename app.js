@@ -1,5 +1,7 @@
-import { levels, findLevel, evaluate, prompt, cast, checks } from './levels.js';
+import { levels, findLevel, evaluate, prompt, checks } from './levels.js';
 import { scenes, still, play, seek } from './scenes.js';
+import { face } from './faces.js';
+import { mountHome } from './home.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -28,36 +30,6 @@ function load() {
 }
 let S = load();
 const save = () => { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch { /* private mode: progress just isn't kept */ } };
-
-/* ---------- Bot faces ---------- */
-
-const HEADS = {
-  circle: '<circle cx="32" cy="35" r="22"/>',
-  square: '<rect x="11" y="14" width="42" height="42" rx="11"/>',
-  hex: '<path d="M32 12 52 23.5v23L32 58 12 46.5v-23Z"/>',
-  tall: '<rect x="14" y="10" width="36" height="48" rx="18"/>',
-};
-const EXTRAS = {
-  tuft: '<path d="M27 14c0-5 2-8 5-9M32 13c1-5 3-8 7-9" fill="none"/>',
-  cap: '<path d="M14 24c1-13 35-13 36 0Z" fill="var(--ink)"/><path d="M44 23h14" fill="none"/>',
-  bow: '<path d="M46 14l9-5v11zM46 14l-9-5v11z" fill="#fff"/>',
-  antenna: '<path d="M32 13V5" fill="none"/><circle cx="32" cy="5" r="3" fill="#fff"/>',
-  none: '',
-};
-const eyePair = (r, pupil, dy = 0) => [25, 39].map((x) =>
-  `<circle cx="${x}" cy="32" r="${r}" fill="#fff"/><circle cx="${x + 1}" cy="${32 + dy}" r="${pupil}" fill="var(--ink)" stroke="none"/>`).join('');
-const EYES = {
-  dot: eyePair(5, 2.2),
-  wide: eyePair(6.5, 2.6),
-  glasses: eyePair(6, 2.2) + '<path d="M31 32h2" fill="none"/>',
-  sleepy: [25, 39].map((x) => `<path d="M${x - 6} 31a6 6 0 0 0 12 0Z" fill="#fff"/>`).join(''),
-};
-function face(b, mood = 'idle') {
-  const eyes = mood === 'trapped' ? eyePair(6.5, 1.8, -3) : mood === 'lucky' ? '<path d="M20 33q5-6 10 0M34 33q5-6 10 0" fill="none"/>' : EYES[b.face.eyes];
-  const mouth = mood === 'trapped' ? '<circle cx="32" cy="45" r="3.2" fill="var(--ink)"/>'
-    : mood === 'lucky' ? '<path d="M24 42q8 8 16 0" fill="none"/>' : '<path d="M27 45h10" fill="none"/>';
-  return `<svg class="face" viewBox="0 0 64 64" aria-hidden="true"><g stroke="var(--ink)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="${b.color}">${EXTRAS[b.face.extra]}${HEADS[b.face.head]}${eyes}${mouth}</g></svg>`;
-}
 
 /* ---------- Shared pieces ---------- */
 
@@ -91,50 +63,6 @@ const reasonsHTML = (name, reasons) => reasons.map((x, i) =>
   `<label class="chip"><input type="radio" name="${name}" value="${i}"><span>${esc(x.text)}</span></label>`).join('');
 const picked = (name) => $(`input[name="${name}"]:checked`)?.value ?? null;
 const setupText = (lv, p) => lv.setup.map((l) => `<p>${esc(l.replace(/\{(\w+)\}/g, (_, k) => p[k]))}</p>`).join('');
-
-/* ---------- Home ---------- */
-
-function renderHome() {
-  const lv = levels[0], p = lv.example;
-  main.innerHTML = `
-    <section class="hero">
-      <div>
-        <h1>Write the question that fools the bots.</h1>
-        <p class="lead">Each bot here believes one real physics misconception, like heavy things falling faster. Your job is to set up an experiment that proves it wrong. You can't trap a misconception you don't understand.</p>
-        <div class="cta">
-          <a class="btn" href="#/level/1">Start level 1</a>
-          <a class="btn ghost" href="#/check/before">${S.check.before ? 'Retake the 5-question check' : 'Take the 5-question check first'}</a>
-        </div>
-        <p class="meta">Six levels, about ten minutes, no sign-in. The check is optional: it gives you a before-and-after score.</p>
-      </div>
-      <div class="demo">
-        <div class="paper">
-          <div class="setup-text">${setupText(lv, p)}<p class="ask">${esc(lv.ask)}</p></div>
-          <canvas class="scene" id="demo-scene" role="img" aria-label="Animation: the two balls are dropped from 5 m and land at the same moment."></canvas>
-        </div>
-        <div class="desks">${lv.bots.map((b) => deskHTML(b, false)).join('')}</div>
-      </div>
-    </section>
-    <section class="home-sec">
-      <h2>Why trap a bot?</h2>
-      <div class="body">
-        <p>A right answer doesn't prove you understand. A student can believe heavy things fall faster and still score well, as long as the test questions happen to agree with that belief.</p>
-        <p>Stumper turns the test around. To catch a misconception, you have to know exactly where it breaks. Before each run you give your own answer and your reason, then an animation plays the real experiment with your numbers. Your report keeps right answers and right reasons apart, because a test score can't.</p>
-      </div>
-    </section>
-    <section class="home-sec">
-      <h2>Meet the class</h2>
-      <ul class="roster">${Object.values(cast).map((b) => `<li>${face(b)}<div><strong>${b.name}</strong><p>${esc(b.view)}</p></div></li>`).join('')}</ul>
-    </section>`;
-  const canvas = $('#demo-scene'), r = evaluate(lv, p);
-  still(canvas, scenes[lv.scene], p);
-  const desks = lv.bots.map((b) => $(`#desk-${b.id}`)); // grab now: a level page reuses these ids
-  lv.bots.forEach(async (b, i) => {
-    await wait(500 + i * 350);
-    if (desks[i].isConnected) await animateDesk(desks[i], b, b.work(p), lv.label(r.answers[b.id]), r.answers[b.id] === r.correct);
-    if (i === lv.bots.length - 1 && canvas.isConnected) { await wait(300); play(canvas, scenes[lv.scene], p); }
-  });
-}
 
 /* ---------- Level ---------- */
 
@@ -604,7 +532,9 @@ function renderNav(cur) {
   }
 }
 
+let unmount = null;
 function route() {
+  unmount?.(); unmount = null;
   const [view, id] = location.hash.replace(/^#\/?/, '').split('/');
   const lv = view === 'level' && findLevel(id);
   if (lv) renderLevel(lv);
@@ -612,7 +542,7 @@ function route() {
   else if (view === 'teacher' && id) renderTeacher(id);
   else if (view === 'bank') renderBank();
   else if (view === 'report') renderReport();
-  else renderHome();
+  else unmount = mountHome(main, S);
   renderNav(lv ? lv.id : view);
   scrollTo(0, 0);
   if (location.hash) main.focus({ preventScroll: true });
