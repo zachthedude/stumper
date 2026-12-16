@@ -127,7 +127,7 @@ node test.mjs
 - Plays fully by keyboard. Number fields respond to arrow keys, and the − and + buttons let a student change a number without typing.
 - Works at 390 px wide. Respects reduced-motion settings by showing each animation's final frame.
 - Every animation has a text description, and all text, including labels inside the animations, meets WCAG AA contrast.
-- Progress stays in the browser's local storage. Nothing is sent anywhere unless the student copies the teacher link and shares it. The class view reads pasted links in the teacher's browser and uploads nothing.
+- Progress stays in the browser's local storage. Nothing is sent anywhere unless the student copies the teacher link and shares it. The class view reads pasted links in the teacher's browser and uploads nothing. Each link carries a random id so the class view can tell two students apart, never a name.
 
 ## Research it builds on
 

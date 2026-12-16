@@ -16,6 +16,7 @@ const THEMES = {
   sand: '#D2A47A #F4DEC4 #B07E52 #FFF0DE #3B2416 #4E3020 #3B2416 #E8BE8C #7A4A2A #C98A55 #FBEBDA #5A3418 #F6ECE2 #3B2416 #3B2416',
 };
 // Rail order: falling and plank bots on the left, Hugo (who believes all of it) in the middle, the rest on the right.
+export const theme = (name) => Object.fromEntries(THEMES[name].split(' ').map((c, k) => [KEYS[k], c]));
 const ROSTER = [
   ['ari', 'Twice as heavy, twice as fast.', 'lavender'],
   ['farah', 'Only distance counts.', 'ember'],
@@ -26,17 +27,16 @@ const ROSTER = [
   ['fay', 'Fast things glide.', 'volt'],
   ['stu', 'Faster lands first.', 'navy'],
   ['bea', 'Big things float.', 'sand'],
-].map(([who, says, theme], i) => {
+].map(([who, says, themeName], i) => {
   const lvs = levels.filter((l) => l.bots.some((b) => b.who === who));
   return {
     ...cast[who], who, says, n: i + 1, lvs,
-    theme: Object.fromEntries(THEMES[theme].split(' ').map((c, k) => [KEYS[k], c])),
+    theme: theme(themeName),
     rules: [...new Set(lvs.flatMap((l) => l.bots.filter((b) => b.who === who).map((b) => b.id)))], // a rule can appear in two levels
     topics: [...new Set(lvs.map((l) => l.topic.toLowerCase()))],
   };
 });
 const START = 4; // Hugo
-export const theme = (name) => Object.fromEntries(THEMES[name].split(' ').map((c, k) => [KEYS[k], c]));
 export const says = Object.fromEntries(ROSTER.map((b) => [b.who, b.says]));
 
 const cap = (s) => s[0].toUpperCase() + s.slice(1);

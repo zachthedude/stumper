@@ -1,4 +1,4 @@
-import { levels, findLevel, evaluate, prompt, checks } from './levels.js';
+import { levels, findLevel, evaluate, prompt, checks, fill } from './levels.js';
 import { scenes, still, play, seek } from './scenes.js';
 import { face, figure } from './faces.js';
 import { mountHome, theme, says } from './home.js';
@@ -15,7 +15,7 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 /* ---------- Saved progress ---------- */
 
 const STORE = 'stumper.physics.v1';
-const blank = () => ({ params: {}, solved: {}, bank: [], reads: {}, keys: { right: 0, total: 0, misses: [] }, tries: {}, why: [], hints: {}, check: {} });
+const blank = () => ({ id: Math.random().toString(36).slice(2, 10), params: {}, solved: {}, bank: [], reads: {}, keys: { right: 0, total: 0, misses: [] }, tries: {}, why: [], hints: {}, check: {} });
 // Keeps only the parts of saved progress that have the right shape, so a damaged save can't break a page.
 function load() {
   const d = blank();
@@ -24,6 +24,7 @@ function load() {
   if (s && typeof s === 'object') {
     for (const k of Object.keys(d)) if (s[k] && typeof s[k] === 'object' && Array.isArray(s[k]) === Array.isArray(d[k])) d[k] = s[k];
   }
+  if (typeof s?.id === 'string') d.id = s.id;
   d.keys = { ...blank().keys, ...d.keys };
   if (!Array.isArray(d.keys.misses)) d.keys.misses = [];
   return d;
@@ -62,7 +63,7 @@ const chipsHTML = (name, options, label) => options.map((o) =>
 const reasonsHTML = (name, reasons) => reasons.map((x, i) =>
   `<label class="chip"><input type="radio" name="${name}" value="${i}"><span>${esc(x.text)}</span></label>`).join('');
 const picked = (name) => $(`input[name="${name}"]:checked`)?.value ?? null;
-const setupText = (lv, p) => lv.setup.map((l) => `<p>${esc(l.replace(/\{(\w+)\}/g, (_, k) => p[k]))}</p>`).join('');
+const setupText = (lv, p) => lv.setup.map((l) => `<p>${esc(fill(l, p))}</p>`).join('');
 const ICON = {
   play: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.5v9l7.5-4.5Z" fill="currentColor"/></svg>',
   next: '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h10M9 4l4 4-4 4"/></svg>',
@@ -78,15 +79,15 @@ const castHTML = (bots) => {
 /* ---------- Level ---------- */
 
 function questionHTML(lv, p) {
-  const input = (k, before) => {
+  const input = (k) => {
     const s = lv.slots.find((x) => x.k === k);
-    const label = esc(`${before.trim()} (${s.unit})`);
+    const label = esc(`${s.name} (${s.unit})`);
     // The buttons skip the tab order: arrow keys already step a focused number.
     return `<span class="stepper"><button type="button" tabindex="-1" data-step="-1" aria-label="Less: ${label}">−</button><input type="number" inputmode="numeric" data-k="${k}" min="${s.min}" max="${s.max}" step="${s.step || 1}" value="${p[k]}" style="width:${String(s.max).length + 1.2}ch" aria-label="${label}"><button type="button" tabindex="-1" data-step="1" aria-label="More: ${label}">+</button></span>`;
   };
   const lineHTML = (l) => {
     let prev = 0, out = '';
-    l.replace(/\{(\w+)\}/g, (m, k, at) => { out += esc(l.slice(prev, at)) + input(k, l.slice(prev, at)); prev = at + m.length; return m; });
+    l.replace(/\{(\w+)\}/g, (m, k, at) => { out += esc(l.slice(prev, at)) + input(k); prev = at + m.length; return m; });
     return `<p>${out}${esc(l.slice(prev))}</p>`;
   };
   return `${lv.setup.map(lineHTML).join('')}<p class="ask">${esc(lv.ask)}</p>`;
@@ -156,8 +157,16 @@ function renderLevel(lv) {
       }
     });
   };
+  // Marks a box invalid and returns its message, or '' when the value is usable.
+  const badMsg = (input) => {
+    const s = lv.slots.find((x) => x.k === input.dataset.k), v = Number(input.value), step = s.step || 1;
+    const ok = input.value !== '' && Number.isInteger(v) && v >= s.min && v <= s.max && (v - s.min) % step === 0;
+    input.setAttribute('aria-invalid', String(!ok));
+    return ok ? '' : step > 1 ? `Use ${s.min} to ${s.max}, in steps of ${step}.` : `Use a whole number from ${s.min} to ${s.max}.`;
+  };
   const refresh = () => {
-    r = evaluate(lv, p);
+    const bad = $$('.q input').map(badMsg).find(Boolean);
+    r = bad ? { error: bad } : evaluate(lv, p);
     $('#check').textContent = r.error || '';
     clearRun();
     // New numbers make a new question, so the answers are chosen again.
@@ -169,17 +178,7 @@ function renderLevel(lv) {
   };
 
   $$('.q input').forEach((input) => input.addEventListener('input', () => {
-    const s = lv.slots.find((x) => x.k === input.dataset.k), v = Number(input.value), step = s.step || 1;
-    const ok = input.value !== '' && Number.isInteger(v) && v >= s.min && v <= s.max && (v - s.min) % step === 0;
-    input.setAttribute('aria-invalid', String(!ok));
-    if (!ok) {
-      clearRun();
-      $('#check').textContent = step > 1 ? `Use ${s.min} to ${s.max}, in steps of ${step}.` : `Use a whole number from ${s.min} to ${s.max}.`;
-      $('#run').disabled = true;
-      return;
-    }
-    p[s.k] = v;
-    S.params[lv.id] = { ...p }; save();
+    if (!badMsg(input)) { p[input.dataset.k] = Number(input.value); S.params[lv.id] = { ...p }; save(); }
     refresh();
   }));
   $('.paper').addEventListener('click', (e) => {
@@ -234,7 +233,7 @@ function reasonHTML(reason, key, correct) {
 async function doRun(lv, p, r) {
   if (r.error) return;
   const btn = $('#run');
-  const lock = (on) => $$('.q input, .q .num button, .level .chips input').forEach((i) => (i.disabled = on));
+  const lock = (on) => $$('.q input, .q .stepper button, .level .chips input').forEach((i) => (i.disabled = on));
   btn.disabled = true;
   lock(true); // numbers and answers stay put until the run is over
   const key = picked('key'), why = picked('why'), reason = why === null ? null : lv.reasons[Number(why)];
@@ -288,7 +287,7 @@ async function doRun(lv, p, r) {
         note: o === r.correct ? 'Right answer' : lv.bots.filter((b) => r.answers[b.id] === o).map((b) => `${b.name}'s misconception: ${b.bug}`).join('; '),
       })),
     };
-    S.bank = [...S.bank.filter((x) => x.prompt !== item.prompt), item];
+    S.bank = [...S.bank.filter((x) => x.level !== item.level || x.prompt !== item.prompt), item];
     const next = findLevel(lv.id + 1);
     $('#result').innerHTML = `
       <div class="card pass">
@@ -352,8 +351,7 @@ function whyFailed(lv, r) {
 
 const score = (c) => c && { a: c.items.filter((x) => x.a).length, full: c.items.filter((x) => x.a && x.w).length, n: c.items.length };
 
-function compareHTML() {
-  const pre = score(S.check.before), post = score(S.check.after);
+function compareHTML(pre, post) {
   if (!pre && !post) return '';
   const row = (name, s) => `<tr><th scope="row">${name}</th><td>${s ? `${s.a} of ${s.n}` : 'Not taken'}</td><td>${s ? `${s.full} of ${s.n}` : 'Not taken'}</td></tr>`;
   return `<table class="compare"><thead><tr><th scope="col">Check</th><th scope="col">Right answer</th><th scope="col">Right answer and right reason</th></tr></thead>
@@ -408,7 +406,7 @@ function renderCheck(when) {
       </div>` : `
       <div class="card pass">
         <h2>Before and after</h2>
-        ${compareHTML()}
+        ${compareHTML(score(S.check.before), score(S.check.after))}
         <ol class="feedback">${items.map((it, i) => { const x = S.check.after.items[i]; return `<li>
           <p><strong>${esc(it.topic)}:</strong> ${x.a ? 'right answer' : `the answer is "${esc(it.label(it.correct(it.p)))}"`}${x.a && !x.w ? ', but for the wrong reason' : ''}.</p>
           ${x.w ? '' : `<p class="meta">${esc(it.reasons[x.reason].note)}</p>`}</li>`; }).join('')}</ol>
@@ -476,7 +474,7 @@ function renderReport() {
         <p class="tile"><b>${okWhys}<small> of ${whys.length}</small></b><span>reasons that held up</span></p>
         <p class="tile"><b>${right}<small> of ${total}</small></b><span>bot answers predicted</span></p>
       </div>
-      ${S.check.before || S.check.after ? `<h2>Before and after</h2>${compareHTML()}` : ''}
+      ${S.check.before || S.check.after ? `<h2>Before and after</h2>${compareHTML(score(S.check.before), score(S.check.after))}` : ''}
       ${S.check.before && !S.check.after ? '<div class="row"><a class="btn ghost" href="#/check/after">Take the after-check</a></div>' : ''}
       ${rfwr.length ? `<h2>Right answers for the wrong reason</h2><p class="warn">A test would have marked these right. The reason you gave shows what the score would have hidden.</p>
         <ul class="items">${rfwr.map((x) => `<li class="item"><p class="q2">${esc(x.prompt)}</p><p>Your reason: "${esc(reasonOf(x).text)}"</p><p class="note">${esc(reasonOf(x).note)}</p></li>`).join('')}</ul>` : ''}
@@ -503,8 +501,9 @@ function renderReport() {
 
 // Only ids and numbers go in, so plain base64 is safe; made URL-safe for pasting.
 function encodeSummary() {
+  save(); // keeps the id stable for every link this browser makes
   const d = {
-    v: 1,
+    v: 1, i: S.id,
     s: levels.filter((l) => S.solved[l.id]).map((l) => l.id),
     t: S.tries, h: S.hints,
     r: Object.fromEntries(Object.entries(S.reads).map(([id, x]) => [id, [x.right, x.total]])),
@@ -533,10 +532,7 @@ function renderTeacher(code) {
     const rows = items.map((x, i) => ({ a: Array.isArray(x) && x[0] === 1, w: Array.isArray(x) && Boolean(checks[when][i]?.reasons[x[1]]?.ok) }));
     return { items: rows };
   };
-  const saved = S.check;
-  S.check = { before: checkScore('before'), after: checkScore('after') }; // compareHTML reads S.check
-  const table = compareHTML();
-  S.check = saved;
+  const table = compareHTML(score(checkScore('before')), score(checkScore('after')));
   const wrongWhys = (Array.isArray(d.w) ? d.w : []).filter(Array.isArray).map(([level, reason, key]) => ({ lv: findLevel(level), reason, key }))
     .filter((x) => x.lv?.reasons[x.reason] && !x.lv.reasons[x.reason].ok);
   const flagged = (Array.isArray(d.m) ? d.m : []).map((id) => allBots.find((b) => b.id === id)).filter(Boolean);
@@ -577,8 +573,10 @@ function renderClass() {
     </section>`;
   const round = (x) => Math.round(x * 10) / 10;
   const show = () => {
-    const found = [...new Set($('#links').value.match(/#\/teacher\/[\w-]+/g) || [])]; // a link pasted twice is one student
-    const ds = found.map((m) => decode(m.slice(10))).filter(Boolean);
+    // One entry per student: links carry a per-browser id, so a resent link replaces the older one.
+    const byStudent = new Map();
+    for (const m of $('#links').value.match(/#\/teacher\/[\w-]+/g) || []) { const d = decode(m.slice(10)); byStudent.set(typeof d?.i === 'string' ? d.i : m, d); }
+    const found = [...byStudent.values()], ds = found.filter(Boolean);
     const out = $('#class-out');
     if (!ds.length) { out.innerHTML = found.length ? '<p class="warn">None of these links open. Ask the students to copy them again from their report.</p>' : ''; return; }
     // Average right-answer-and-right-reason score on a check, over the students who took it.
@@ -678,10 +676,11 @@ function route() {
 
 $('#reset').addEventListener('click', (e) => {
   const btn = e.currentTarget;
-  if (btn.dataset.armed) { localStorage.removeItem(STORE); S = blank(); btn.textContent = 'Reset progress'; delete btn.dataset.armed; route(); return; }
+  if (btn.dataset.armed) { try { localStorage.removeItem(STORE); } catch { /* storage blocked */ } S = blank(); btn.textContent = 'Reset progress'; delete btn.dataset.armed; route(); return; }
   btn.dataset.armed = '1';
   btn.textContent = 'Click again to erase all progress';
   setTimeout(() => { btn.textContent = 'Reset progress'; delete btn.dataset.armed; }, 4000);
 });
+$('.skip').addEventListener('click', (e) => { e.preventDefault(); main.focus(); }); // a #main hash would be read as a page
 addEventListener('hashchange', route);
 route();

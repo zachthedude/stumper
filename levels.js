@@ -27,8 +27,8 @@ const bot = (who, fields) => ({ ...cast[who], who, ...fields });
 const falling = {
   topic: 'Falling', scene: 'fall',
   slots: [
-    { k: 'mA', min: 1, max: 5, unit: 'kg' }, { k: 'hA', min: 1, max: 10, unit: 'm' },
-    { k: 'mB', min: 1, max: 5, unit: 'kg' }, { k: 'hB', min: 1, max: 10, unit: 'm' },
+    { k: 'mA', min: 1, max: 5, unit: 'kg', name: 'Ball A mass' }, { k: 'hA', min: 1, max: 10, unit: 'm', name: 'Ball A drop height' },
+    { k: 'mB', min: 1, max: 5, unit: 'kg', name: 'Ball B mass' }, { k: 'hB', min: 1, max: 10, unit: 'm', name: 'Ball B drop height' },
   ],
   setup: ['Ball A has a mass of {mA} kg and is dropped from {hA} m.', 'Ball B has a mass of {mB} kg and is dropped from {hB} m.'],
   ask: 'Both are let go at the same moment. Which hits the ground first? Ignore air resistance.',
@@ -63,8 +63,8 @@ const ariFall = bot('ari', {
 const plank = {
   topic: 'Balance', scene: 'tip',
   slots: [
-    { k: 'mL', min: 1, max: 6, unit: 'kg' }, { k: 'dL', min: 1, max: 4, unit: 'm' },
-    { k: 'mR', min: 1, max: 6, unit: 'kg' }, { k: 'dR', min: 1, max: 4, unit: 'm' },
+    { k: 'mL', min: 1, max: 6, unit: 'kg', name: 'Left box mass' }, { k: 'dL', min: 1, max: 4, unit: 'm', name: 'Left box distance from the middle' },
+    { k: 'mR', min: 1, max: 6, unit: 'kg', name: 'Right box mass' }, { k: 'dR', min: 1, max: 4, unit: 'm', name: 'Right box distance from the middle' },
   ],
   setup: ['A {mL} kg box sits {dL} m left of the middle.', 'A {mR} kg box sits {dR} m right of the middle.'],
   ask: 'The plank is let go. Which way does it tip?',
@@ -115,8 +115,8 @@ const rileyTip = bot('riley', {
 const pendulums = {
   topic: 'Pendulums', scene: 'swing',
   slots: [
-    { k: 'LA', min: 20, max: 100, step: 20, unit: 'cm' }, { k: 'mA', min: 1, max: 5, unit: 'kg' }, { k: 'aA', min: 5, max: 15, step: 5, unit: '°' },
-    { k: 'LB', min: 20, max: 100, step: 20, unit: 'cm' }, { k: 'mB', min: 1, max: 5, unit: 'kg' }, { k: 'aB', min: 5, max: 15, step: 5, unit: '°' },
+    { k: 'LA', min: 20, max: 100, step: 20, unit: 'cm', name: 'Pendulum A string length' }, { k: 'mA', min: 1, max: 5, unit: 'kg', name: 'Pendulum A ball mass' }, { k: 'aA', min: 5, max: 15, step: 5, unit: '°', name: 'Pendulum A pull-back angle' },
+    { k: 'LB', min: 20, max: 100, step: 20, unit: 'cm', name: 'Pendulum B string length' }, { k: 'mB', min: 1, max: 5, unit: 'kg', name: 'Pendulum B ball mass' }, { k: 'aB', min: 5, max: 15, step: 5, unit: '°', name: 'Pendulum B pull-back angle' },
   ],
   setup: ['Pendulum A has a {LA} cm string and a {mA} kg ball, pulled back {aA}°.', 'Pendulum B has a {LB} cm string and a {mB} kg ball, pulled back {aB}°.'],
   ask: 'Which one takes longer to swing there and back? Times within 1% count as the same.',
@@ -150,8 +150,8 @@ const wendySwing = bot('wendy', {
 const ledge = {
   topic: 'Motion', scene: 'fly',
   slots: [
-    { k: 'hA', min: 1, max: 3, unit: 'm' }, { k: 'vA', min: 0, max: 5, unit: 'm/s' },
-    { k: 'hB', min: 1, max: 3, unit: 'm' }, { k: 'vB', min: 0, max: 5, unit: 'm/s' },
+    { k: 'hA', min: 1, max: 3, unit: 'm', name: 'Ball A ledge height' }, { k: 'vA', min: 0, max: 5, unit: 'm/s', name: 'Ball A sideways speed' },
+    { k: 'hB', min: 1, max: 3, unit: 'm', name: 'Ball B ledge height' }, { k: 'vB', min: 0, max: 5, unit: 'm/s', name: 'Ball B sideways speed' },
   ],
   setup: ['Ball A leaves a {hA} m ledge moving sideways at {vA} m/s.', 'Ball B leaves a {hB} m ledge moving sideways at {vB} m/s.'],
   ask: 'Both leave their ledge at the same moment. Which hits the ground first? Ignore air resistance.',
@@ -186,8 +186,8 @@ export const floats = (m, v) => m < v; // density below water's 1 g/cm³
 const floating = {
   topic: 'Floating', scene: 'float',
   slots: [
-    { k: 'mA', min: 10, max: 90, step: 10, unit: 'g' }, { k: 'vA', min: 10, max: 90, step: 10, unit: 'cm³' },
-    { k: 'mB', min: 10, max: 90, step: 10, unit: 'g' }, { k: 'vB', min: 10, max: 90, step: 10, unit: 'cm³' },
+    { k: 'mA', min: 10, max: 90, step: 10, unit: 'g', name: 'Block A mass' }, { k: 'vA', min: 10, max: 90, step: 10, unit: 'cm³', name: 'Block A volume' },
+    { k: 'mB', min: 10, max: 90, step: 10, unit: 'g', name: 'Block B mass' }, { k: 'vB', min: 10, max: 90, step: 10, unit: 'cm³', name: 'Block B volume' },
   ],
   setup: ['Block A has a mass of {mA} g and a volume of {vA} cm³.', 'Block B has a mass of {mB} g and a volume of {vB} cm³.'],
   ask: 'Both go into a tank of water. Which ones float?',
