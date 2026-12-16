@@ -31,11 +31,13 @@ const ROSTER = [
   return {
     ...cast[who], who, says, n: i + 1, lvs,
     theme: Object.fromEntries(THEMES[theme].split(' ').map((c, k) => [KEYS[k], c])),
-    rules: lvs.flatMap((l) => l.bots.filter((b) => b.who === who).map((b) => b.id)),
+    rules: [...new Set(lvs.flatMap((l) => l.bots.filter((b) => b.who === who).map((b) => b.id)))], // a rule can appear in two levels
     topics: [...new Set(lvs.map((l) => l.topic.toLowerCase()))],
   };
 });
 const START = 4; // Hugo
+export const theme = (name) => Object.fromEntries(THEMES[name].split(' ').map((c, k) => [KEYS[k], c]));
+export const says = Object.fromEntries(ROSTER.map((b) => [b.who, b.says]));
 
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 const list = (a) => (a.length < 2 ? String(a[0]) : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`);
@@ -78,7 +80,6 @@ export function mountHome(main, S) {
   document.body.classList.add('home');
   main.innerHTML = `
   <div class="stage pre notr" id="stage">
-    <svg class="defs" aria-hidden="true"><symbol id="hexS" viewBox="0 0 100 112"><path d="M50 5 93 30v52L50 107 7 82V30Z" fill="#fff" stroke="var(--hexS)" stroke-width="8" stroke-linejoin="round"/></symbol></svg>
     <p class="sr">A physics game. Each bot in this class believes one real misconception. Pick a bot, then set up the experiment that proves it wrong.</p>
     <div class="acct tl px" data-d="8" style="--x:55;--y:24">
       ${hex(svg(ICON.stamp), 'big')}
@@ -212,7 +213,7 @@ export function mountHome(main, S) {
     });
     fly.animate(frames, { duration: 800, easing: 'cubic-bezier(.45,0,.35,1)', fill: 'forwards' }).finished
       .then(() => key.animate([{ transform: 'none' }, { transform: 'scale(1.28,.8)' }, { transform: 'scale(.9,1.1)' }, { transform: 'none' }], { duration: 420, easing: 'ease-out' }).finished)
-      .then(() => { location.hash = href; }, () => {});
+      .then(() => { if (stage.isConnected) location.hash = href; }, () => {}); // the student may have gone elsewhere mid-flight
   }
 
   // One step per wheel or trackpad gesture: a new push re-arms, an inertia tail does not.
@@ -250,7 +251,7 @@ export function mountHome(main, S) {
   on(how, 'click', (e) => { if (e.target === how) how.close(); });
   on(window, 'keydown', (e) => {
     stopAuto();
-    if (how.open || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, textarea')) return;
+    if (leaving || how.open || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, textarea')) return;
     const k = e.key.toLowerCase();
     if (k === 'arrowleft') step(-1);
     else if (k === 'arrowright') step(1);

@@ -18,7 +18,7 @@ Most practice tools check the answer and move on. Stumper checks the reason as w
 
 ## How a level works
 
-1. **Set up the experiment.** Change the numbers in the question (masses, heights, string lengths, speeds). A live sketch updates as you type.
+1. **Set up the experiment.** Change the numbers in the question (masses, heights, string lengths, speeds) with the − and + buttons, or type them. A live sketch updates as you go.
 2. **Answer it yourself and say why.** Pick what really happens, then pick the reason you would give. One reason is right. The other two are common misconceptions that often still lead to the right answer.
 3. **Predict each bot.** Each bot's rule is on its desk. Reading a misconception well is half of catching it.
 4. **Run it.** Each bot writes out its working by hand, and gets stamped **TRAPPED** if it's wrong or **LUCKY** if its broken rule happened to land on the right answer.
@@ -59,6 +59,10 @@ Every solved level adds your question to a **question bank**, as a multiple-choi
 
 **A teacher link carries the report.** "Copy link for my teacher" packs a summary into the link itself: before-and-after scores, right answers with wrong reasons, misconceptions the student's answers matched, and runs and hints per level. The teacher opens a read-only report. There are no accounts and no server, and the link holds only level numbers, choices and counts.
 
+**A class view adds the links up.** A teacher pastes every link students sent into `#/class` and sees how many students matched each misconception, the class average on both checks, and how many right answers came with a wrong reason. The misconceptions are sorted so the most common one is first.
+
+![Class view built from three sample reports, with Hugo's "heavier things fall faster" matched by 3 of 3 students at the top](images/class.png)
+
 ## Keeping the physics honest
 
 A misconception game that teaches a misconception by accident would be worse than none, so the rules are pinned down:
@@ -88,6 +92,8 @@ Inside the app, for each student:
 - how well they predict each misconception bot;
 - before-and-after check scores.
 
+Across a class, the class view adds these up per misconception, so a teacher can see which rule to reteach first.
+
 A classroom pilot could compare a class that plays Stumper with one that does ordinary practice questions on the same topics, using the before-and-after check plus a published concept inventory. The main measure would be the share of students giving the right answer *for the right reason*.
 
 ## Run it locally
@@ -110,18 +116,18 @@ node test.mjs
 |---|---|
 | `levels.js` | Topics, bots, levels, reasons, hints and the before/after check, as pure functions |
 | `scenes.js` | The canvas animations, one per topic, drawn from the student's numbers |
-| `app.js` | Pages, the run sequence, stamps, question bank, report and teacher view |
+| `app.js` | Pages, the run sequence, stamps, question bank, report, teacher view and class view |
 | `home.js` | The home page: pick a bot from the class, each with its own colour theme, and start its level |
 | `faces.js` | The bot drawings, shared by the levels and the home page |
-| `style.css` | The look: navy ink on cool paper, with red used only for marking |
+| `style.css` | The look: each page takes one bot's colours from the home page, with red used only for marking |
 | `test.mjs` | The solver and physics checks |
 
 ## Accessibility and privacy
 
-- Plays fully by keyboard. Number fields respond to arrow keys.
+- Plays fully by keyboard. Number fields respond to arrow keys, and the − and + buttons let a student change a number without typing.
 - Works at 390 px wide. Respects reduced-motion settings by showing each animation's final frame.
 - Every animation has a text description, and all text, including labels inside the animations, meets WCAG AA contrast.
-- Progress stays in the browser's local storage. Nothing is sent anywhere unless the student copies the teacher link and shares it.
+- Progress stays in the browser's local storage. Nothing is sent anywhere unless the student copies the teacher link and shares it. The class view reads pasted links in the teacher's browser and uploads nothing.
 
 ## Research it builds on
 
@@ -132,4 +138,4 @@ node test.mjs
 
 ## Credits
 
-Built for ConstructEd 2026 with [Claude Code](https://claude.com/claude-code) as a coding assistant. Fonts: Atkinson Hyperlegible (Braille Institute) and Kalam, via Google Fonts.
+Built for ConstructEd 2026 with [Claude Code](https://claude.com/claude-code) as a coding assistant. Fonts: Schibsted Grotesk and Kalam, via Google Fonts.

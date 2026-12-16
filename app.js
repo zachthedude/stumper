@@ -1,7 +1,7 @@
 import { levels, findLevel, evaluate, prompt, checks } from './levels.js';
 import { scenes, still, play, seek } from './scenes.js';
-import { face } from './faces.js';
-import { mountHome } from './home.js';
+import { face, figure } from './faces.js';
+import { mountHome, theme, says } from './home.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -63,13 +63,26 @@ const reasonsHTML = (name, reasons) => reasons.map((x, i) =>
   `<label class="chip"><input type="radio" name="${name}" value="${i}"><span>${esc(x.text)}</span></label>`).join('');
 const picked = (name) => $(`input[name="${name}"]:checked`)?.value ?? null;
 const setupText = (lv, p) => lv.setup.map((l) => `<p>${esc(l.replace(/\{(\w+)\}/g, (_, k) => p[k]))}</p>`).join('');
+const ICON = {
+  play: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.5v9l7.5-4.5Z" fill="currentColor"/></svg>',
+  next: '<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h10M9 4l4 4-4 4"/></svg>',
+};
+const bi = (name) => `<span class="bi">${ICON[name]}</span>`; // an icon in its own circle inside a button
+const hexn = (n) => `<span class="hexn"><svg aria-hidden="true"><use href="#hexS"/></svg><b>${n}</b></span>`;
+// The level's bots standing in the header, each with its rule of thumb from the home page.
+const castHTML = (bots) => {
+  const cast = [...new Map(bots.map((b) => [b.who, b])).values()];
+  return `<div class="cast${cast.length > 2 ? ' many' : ''}" aria-hidden="true">${cast.map((b) => `<figure><figcaption>${esc(says[b.who])}</figcaption>${figure(b)}</figure>`).join('')}</div>`;
+};
 
 /* ---------- Level ---------- */
 
 function questionHTML(lv, p) {
   const input = (k, before) => {
     const s = lv.slots.find((x) => x.k === k);
-    return `<input type="number" inputmode="numeric" data-k="${k}" min="${s.min}" max="${s.max}" step="${s.step || 1}" value="${p[k]}" style="width:${String(s.max).length + 1.6}ch" aria-label="${esc(`${before.trim()} (${s.unit})`)}">`;
+    const label = esc(`${before.trim()} (${s.unit})`);
+    // The buttons skip the tab order: arrow keys already step a focused number.
+    return `<span class="stepper"><button type="button" tabindex="-1" data-step="-1" aria-label="Less: ${label}">−</button><input type="number" inputmode="numeric" data-k="${k}" min="${s.min}" max="${s.max}" step="${s.step || 1}" value="${p[k]}" style="width:${String(s.max).length + 1.2}ch" aria-label="${label}"><button type="button" tabindex="-1" data-step="1" aria-label="More: ${label}">+</button></span>`;
   };
   const lineHTML = (l) => {
     let prev = 0, out = '';
@@ -87,27 +100,34 @@ function renderLevel(lv) {
   const goals = evaluate(lv, lv.example).conds;
   main.innerHTML = `
     <section class="level" aria-labelledby="lv-title">
-      <p class="where">Level ${lv.id} of ${levels.length}: ${lv.topic}</p>
-      <h1 id="lv-title">${esc(lv.title)}</h1>
-      <p class="brief">${esc(lv.brief)}</p>
-      <ul class="goal" aria-label="Goal">${goals.map((c) => `<li>${esc(c.text)}</li>`).join('')}</ul>
+      <div class="lv-head">
+        <div class="lv-text">
+          <p class="where">Level ${lv.id} of ${levels.length}: ${lv.topic}</p>
+          <h1 id="lv-title">${esc(lv.title)}</h1>
+          <p class="brief">${esc(lv.brief)}</p>
+          <ul class="goal" aria-label="Goal">${goals.map((c) => `<li>${esc(c.text)}</li>`).join('')}</ul>
+        </div>
+        ${castHTML(lv.bots)}
+      </div>
       <div class="hints" id="hints" aria-live="polite"></div>
 
-      <h2 class="step"><span>1</span> Set up the experiment</h2>
+      <h2 class="step">${hexn(1)} Set up the experiment</h2>
       <div class="paper">
         <div class="setup-text q">${questionHTML(lv, p)}</div>
         <canvas class="scene" id="preview" role="img"></canvas>
       </div>
       <p class="check" id="check" role="status"></p>
-      ${lv.id === 1 ? '<p class="tip">Click a number to type a new one, or use the arrow keys. The sketch updates as you go.</p>' : ''}
+      ${lv.id === 1 ? '<p class="tip">Use − and +, or click a number and type. The sketch updates as you go.</p>' : ''}
 
-      <h2 class="step"><span>2</span> Answer it yourself, then predict each bot</h2>
-      <fieldset class="key"><legend>Answer key: what really happens?</legend><div class="chips" id="key-chips"></div></fieldset>
-      <fieldset class="key why"><legend>Why? Pick the reason you would give.</legend><div class="chips reasons">${reasonsHTML('why', lv.reasons)}</div></fieldset>
+      <h2 class="step">${hexn(2)} Answer it yourself, then predict each bot</h2>
+      <div class="answer">
+        <fieldset class="key"><legend>Answer key: what really happens?</legend><div class="chips" id="key-chips"></div></fieldset>
+        <fieldset class="key why"><legend>Why? Pick the reason you would give.</legend><div class="chips reasons">${reasonsHTML('why', lv.reasons)}</div></fieldset>
+      </div>
       <div class="desks">${lv.bots.map((b) => deskHTML(b)).join('')}</div>
 
-      <h2 class="step"><span>3</span> Run it</h2>
-      <div class="actions"><button class="btn" id="run" type="button">Run the experiment</button><span class="meta" id="ready"></span></div>
+      <h2 class="step">${hexn(3)} Run it</h2>
+      <div class="actions"><button class="btn" id="run" type="button">Run the experiment ${bi('play')}</button><span class="meta" id="ready"></span></div>
       <div class="result" id="result" aria-live="polite"></div>
     </section>`;
 
@@ -162,6 +182,14 @@ function renderLevel(lv) {
     S.params[lv.id] = { ...p }; save();
     refresh();
   }));
+  $('.paper').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-step]');
+    if (!b) return;
+    const input = b.parentElement.querySelector('input'), s = lv.slots.find((x) => x.k === input.dataset.k);
+    const v = Number(input.value), step = s.step || 1;
+    input.value = Math.min(s.max, Math.max(s.min, (Number.isInteger(v) ? v : s.min) + Number(b.dataset.step) * step));
+    input.dispatchEvent(new Event('input'));
+  });
   $('.level').addEventListener('change', (e) => { if (e.target.name) ready(); });
   $('#run').addEventListener('click', () => doRun(lv, { ...p }, r));
   // Buttons inside the result card, which is rebuilt after every run.
@@ -177,6 +205,7 @@ function renderLevel(lv) {
     if (show) {
       S.params[lv.id] = { ...lv.example }; S.hints[lv.id] = 3; save();
       renderLevel(lv);
+      reveal();
       $('#check').textContent = 'Here is a setup that works. Fill in your answers, then run it.';
       $('#key-chips input')?.focus();
     }
@@ -205,7 +234,7 @@ function reasonHTML(reason, key, correct) {
 async function doRun(lv, p, r) {
   if (r.error) return;
   const btn = $('#run');
-  const lock = (on) => $$('.q input, .level .chips input').forEach((i) => (i.disabled = on));
+  const lock = (on) => $$('.q input, .q .num button, .level .chips input').forEach((i) => (i.disabled = on));
   btn.disabled = true;
   lock(true); // numbers and answers stay put until the run is over
   const key = picked('key'), why = picked('why'), reason = why === null ? null : lv.reasons[Number(why)];
@@ -269,7 +298,7 @@ async function doRun(lv, p, r) {
         ${explainer}
         <p class="meta">Saved to your question bank${lv.goal.type === 'disguise' ? ' as a question to avoid on a test' : ' as a multiple-choice question'}.</p>
         <div class="row">
-          ${next ? `<a class="btn" href="#/level/${next.id}">Next: ${esc(next.title)}</a>` : '<a class="btn" href="#/report">See your report</a>'}
+          ${next ? `<a class="btn" href="#/level/${next.id}">Next: ${esc(next.title)} ${bi('next')}</a>` : `<a class="btn" href="#/report">See your report ${bi('next')}</a>`}
           ${!next && !S.check.after ? '<a class="btn ghost" href="#/check/after">Take the after-check</a>' : '<a class="btn ghost" href="#/bank">Open question bank</a>'}
         </div>
       </div>`;
@@ -289,6 +318,7 @@ async function doRun(lv, p, r) {
     if (hb) setHintButton(hb, S.hints[lv.id] || 0);
   }
 
+  if (r.pass) burst($('#result'));
   // The real experiment, with a scrubber that follows the animation and can take over from it.
   const truth = $('#truth'), scrub = $('#scrub');
   const follow = (t) => { scrub.value = t; scrub.setAttribute('aria-valuetext', `${t.toFixed(1)} of ${dur.toFixed(1)} seconds`); };
@@ -346,8 +376,10 @@ function renderCheck(when) {
               <div class="setup-text">${setupText(it, it.p)}<p class="ask">${esc(it.ask)}</p></div>
               <canvas class="scene" id="cq-${i}" role="img" aria-label="${esc(`Sketch: ${prompt(it, it.p)}`)}"></canvas>
             </div>
-            <fieldset class="key"><legend>What happens?</legend><div class="chips">${chipsHTML(`c${i}`, it.options(it.p), it.label)}</div></fieldset>
-            <fieldset class="key why"><legend>Why?</legend><div class="chips reasons">${reasonsHTML(`w${i}`, it.reasons)}</div></fieldset>
+            <div class="answer">
+              <fieldset class="key"><legend>What happens?</legend><div class="chips">${chipsHTML(`c${i}`, it.options(it.p), it.label)}</div></fieldset>
+              <fieldset class="key why"><legend>Why?</legend><div class="chips reasons">${reasonsHTML(`w${i}`, it.reasons)}</div></fieldset>
+            </div>
           </li>`).join('')}</ol>
         <div class="actions"><button class="btn" type="submit">Check my answers</button><span class="meta" id="check-msg" role="status"></span></div>
       </form>
@@ -399,6 +431,7 @@ function renderBank() {
   const groups = KINDS.map(([k, title, note]) => [title, note, S.bank.filter((x) => x.kind === k)]).filter((g) => g[2].length);
   main.innerHTML = `
     <section class="page">
+      <p class="where">${plural(S.bank.length, 'question')} saved</p>
       <h1>Question bank</h1>
       <p>Every level you solve adds your question here. Each wrong option is labeled with the misconception it catches, so a teacher knows what a wrong answer means.</p>
       ${S.bank.length ? '<div class="row no-print"><button class="btn" type="button" id="copy">Copy as text</button><button class="btn ghost" type="button" id="print">Print</button><span class="meta" id="copied" role="status"></span></div>' : ''}
@@ -406,7 +439,7 @@ function renderBank() {
         <h2>${title}</h2><p class="warn">${note}</p>
         <ol class="items">${items.map((it) => `<li class="item"><p class="q2">${esc(it.prompt)}</p>
           <ol type="A">${it.options.map((o) => `<li>${esc(o.label)} ${o.note ? `<span class="note ${o.note === 'Right answer' ? 'right' : ''}">(${esc(o.note)})</span>` : ''}</li>`).join('')}</ol></li>`).join('')}</ol>`).join('')
-      : '<div class="empty"><p>No questions yet. Solve a level and your question shows up here.</p><a class="btn" href="#/level/1">Start level 1</a></div>'}
+      : `<div class="empty"><p>No questions yet. Solve a level and your question shows up here.</p><a class="btn" href="#/level/1">Start level 1 ${bi('next')}</a></div>`}
     </section>`;
   $('#print')?.addEventListener('click', () => print());
   $('#copy')?.addEventListener('click', async () => {
@@ -434,9 +467,15 @@ function renderReport() {
 
   main.innerHTML = `
     <section class="page">
+      <p class="where">${levels.filter((l) => S.solved[l.id]).length} of ${levels.length} levels solved</p>
       <h1>Your report</h1>
       ${empty ? '<div class="empty"><p>Give your own answer and reason, and predict the bots, before you run an experiment. This page then shows which misconceptions you can spot, and which ones you might share.</p><div class="row"><a class="btn" href="#/level/1">Start level 1</a><a class="btn ghost" href="#/check/before">Take the 5-question check</a></div></div>' : `
-      <p>Your answer key was right ${S.keys.right} of ${S.keys.total} times. Your reason held up ${okWhys} of ${whys.length} times. You predicted ${right} of ${total} bot answers.</p>
+      <div class="tiles">
+        <p class="tile"><b>${rfwr.length}</b><span>right answers given for the wrong reason</span></p>
+        <p class="tile"><b>${S.keys.right}<small> of ${S.keys.total}</small></b><span>answer keys right</span></p>
+        <p class="tile"><b>${okWhys}<small> of ${whys.length}</small></b><span>reasons that held up</span></p>
+        <p class="tile"><b>${right}<small> of ${total}</small></b><span>bot answers predicted</span></p>
+      </div>
       ${S.check.before || S.check.after ? `<h2>Before and after</h2>${compareHTML()}` : ''}
       ${S.check.before && !S.check.after ? '<div class="row"><a class="btn ghost" href="#/check/after">Take the after-check</a></div>' : ''}
       ${rfwr.length ? `<h2>Right answers for the wrong reason</h2><p class="warn">A test would have marked these right. The reason you gave shows what the score would have hidden.</p>
@@ -477,10 +516,13 @@ function encodeSummary() {
   return btoa(JSON.stringify(d)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
+function decode(code) {
+  try { const d = JSON.parse(atob(code.replace(/-/g, '+').replace(/_/g, '/'))); return d?.v === 1 ? d : null; } catch { return null; } // damaged link
+}
+
 function renderTeacher(code) {
-  let d = null;
-  try { d = JSON.parse(atob(code.replace(/-/g, '+').replace(/_/g, '/'))); } catch { /* damaged link */ }
-  if (!d || d.v !== 1) {
+  const d = decode(code);
+  if (!d) {
     main.innerHTML = '<section class="page"><h1>This link does not open</h1><p>Part of it may be missing. Ask the student to copy it again from their report.</p></section>';
     return;
   }
@@ -488,17 +530,17 @@ function renderTeacher(code) {
   const checkScore = (when) => {
     const items = Array.isArray(d.c?.[when]) ? d.c[when] : null;
     if (!items) return null;
-    const rows = items.map(([a, reason], i) => ({ a: a === 1, w: Boolean(checks[when][i]?.reasons[reason]?.ok) }));
+    const rows = items.map((x, i) => ({ a: Array.isArray(x) && x[0] === 1, w: Array.isArray(x) && Boolean(checks[when][i]?.reasons[x[1]]?.ok) }));
     return { items: rows };
   };
   const saved = S.check;
   S.check = { before: checkScore('before'), after: checkScore('after') }; // compareHTML reads S.check
   const table = compareHTML();
   S.check = saved;
-  const wrongWhys = (Array.isArray(d.w) ? d.w : []).map(([level, reason, key]) => ({ lv: findLevel(level), reason, key }))
+  const wrongWhys = (Array.isArray(d.w) ? d.w : []).filter(Array.isArray).map(([level, reason, key]) => ({ lv: findLevel(level), reason, key }))
     .filter((x) => x.lv?.reasons[x.reason] && !x.lv.reasons[x.reason].ok);
   const flagged = (Array.isArray(d.m) ? d.m : []).map((id) => allBots.find((b) => b.id === id)).filter(Boolean);
-  const reads = Object.entries(d.r || {}).map(([id, [ok, n]]) => [allBots.find((b) => b.id === id), num(ok), num(n)]).filter(([b]) => b);
+  const reads = Object.entries(d.r || {}).filter(([, x]) => Array.isArray(x)).map(([id, [ok, n]]) => [allBots.find((b) => b.id === id), num(ok), num(n)]).filter(([b]) => b);
   const solved = new Set(Array.isArray(d.s) ? d.s : []);
 
   main.innerHTML = `
@@ -506,6 +548,7 @@ function renderTeacher(code) {
       <p class="where">Shared report</p>
       <h1>A student's Stumper report</h1>
       <p>This page was opened from a link a student shared. The results are inside the link itself and are not stored anywhere else.</p>
+      <p><a href="#/class">Have links from more students? Paste them all into the class view.</a></p>
       ${table ? `<h2>Before and after</h2>${table}` : ''}
       <h2>Where to start</h2>
       ${wrongWhys.length || flagged.length ? `<p class="warn">Right answers given for a wrong reason are the ones a normal test misses, so they come first.</p>
@@ -520,6 +563,88 @@ function renderTeacher(code) {
       ${reads.length ? `<h2>Reading the bots</h2><p class="warn">How often the student predicted each misconception's answer. Low scores mean the student can't yet see where that rule goes wrong.</p>
         <ul class="bots compact">${reads.map(([b, ok, n]) => botRow(b, `<p class="score">${ok} of ${plural(n, 'prediction')} right</p>`)).join('')}</ul>` : ''}
     </section>`;
+}
+
+// Class view: a teacher pastes the report links students sent and sees which misconceptions the class shares.
+function renderClass() {
+  main.innerHTML = `
+    <section class="page">
+      <p class="where">For teachers</p>
+      <h1>Class view</h1>
+      <p>Paste the report links your students sent you, one per line. Nothing is uploaded: this page reads the results inside each link.</p>
+      <textarea class="class-paste" id="links" aria-label="Student report links, one per line" placeholder="Paste links that contain #/teacher/"></textarea>
+      <div class="page" id="class-out" aria-live="polite"></div>
+    </section>`;
+  const round = (x) => Math.round(x * 10) / 10;
+  const show = () => {
+    const found = [...new Set($('#links').value.match(/#\/teacher\/[\w-]+/g) || [])]; // a link pasted twice is one student
+    const ds = found.map((m) => decode(m.slice(10))).filter(Boolean);
+    const out = $('#class-out');
+    if (!ds.length) { out.innerHTML = found.length ? '<p class="warn">None of these links open. Ask the students to copy them again from their report.</p>' : ''; return; }
+    // Average right-answer-and-right-reason score on a check, over the students who took it.
+    const avg = (when) => {
+      const s = ds.map((d) => d.c?.[when]).filter(Array.isArray).map((items) => items.filter((x, i) => Array.isArray(x) && x[0] === 1 && checks[when][i]?.reasons[x[1]]?.ok).length);
+      return s.length ? `<b>${round(s.reduce((a, x) => a + x, 0) / s.length)}<small> of ${checks[when].length}</small></b><span>${when}-check average, right answer and right reason (${plural(s.length, 'student')})</span>` : `<b>-</b><span>nobody has taken the ${when}-check yet</span>`;
+    };
+    const rfwr = ds.flatMap((d) => (Array.isArray(d.w) ? d.w : [])).filter(Array.isArray).filter(([lv, r, key]) => key === 1 && findLevel(lv)?.reasons[r] && !findLevel(lv).reasons[r].ok).length;
+    const shared = allBots.map((b) => [b, ds.filter((d) => Array.isArray(d.m) && d.m.includes(b.id)).length]).sort((x, y) => y[1] - x[1]);
+    out.innerHTML = `
+      <div class="tiles">
+        <p class="tile"><b>${ds.length}</b><span>student reports${found.length > ds.length ? `, ${found.length - ds.length} link${found.length - ds.length > 1 ? 's' : ''} did not open` : ''}</span></p>
+        <p class="tile">${avg('before')}</p>
+        <p class="tile">${avg('after')}</p>
+        <p class="tile"><b>${rfwr}</b><span>right answers given for a wrong reason, across the class</span></p>
+      </div>
+      <h2>Misconceptions to teach first</h2>
+      <p class="warn">How many students gave the same answer as each bot when their own answer key was wrong. That suggests they hold the same rule.</p>
+      <ul class="bars">${shared.map(([b, n]) => `<li>${face(b)}<p><strong>${b.name}</strong>: ${esc(b.rule)} <span class="meta">${n} of ${plural(ds.length, 'student')}</span></p><span class="track2"><i style="width:${(100 * n) / ds.length}%"></i></span></li>`).join('')}</ul>`;
+  };
+  $('#links').addEventListener('input', show);
+}
+
+/* ---------- Page themes, reveal, solved burst ---------- */
+
+// Every page borrows one bot's colours from the home stage. Levels follow the bot they introduce.
+const PAGE_THEME = { level: ['cobalt', 'ember', 'rose', 'volt', 'sand', 'aqua'], check: 'lavender', bank: 'olive', report: 'cobalt', teacher: 'sand', class: 'aqua' };
+function applyTheme(name) {
+  const t = theme(name), st = document.body.style;
+  for (const [k, v] of Object.entries(t)) st.setProperty(k === 'ink' ? '--pageInk' : `--${k}`, v);
+  st.setProperty('--ink', t.keyInk); // card text; --pageInk is for text on the gradient
+  $('meta[name="theme-color"]')?.setAttribute('content', t.bgA);
+}
+
+// Cards rise into place the first time they scroll into view.
+const io = !reduced && 'IntersectionObserver' in window && new IntersectionObserver((entries) => {
+  entries.filter((e) => e.isIntersecting).forEach((e, i) => {
+    io.unobserve(e.target);
+    e.target.classList.remove('rv');
+    e.target.animate([{ opacity: 0, transform: 'translateY(28px)' }, { opacity: 1, transform: 'none' }], { duration: 800, delay: i * 70, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'backwards' });
+  });
+}, { rootMargin: '0px 0px -4% 0px' });
+function reveal() {
+  if (!io) return;
+  io.disconnect();
+  for (const el of $$('main :is(.paper, .answer, .desk, .item, .tile, .bots li, .compare, .empty, .cast figure)')) { el.classList.add('rv'); io.observe(el); }
+}
+
+// A one-off burst of small hexagons in the page colours when a level is solved.
+function burst(host) {
+  if (reduced) return;
+  const cs = getComputedStyle(document.body), colors = ['--tip', '--esp', '--gold', '--burnt'].map((v) => cs.getPropertyValue(v));
+  const b = document.createElement('div');
+  b.className = 'burst'; b.setAttribute('aria-hidden', 'true');
+  for (let i = 0; i < 24; i++) {
+    const el = document.createElement('i'), a = (i / 24) * 2 * Math.PI, d = 110 + (i % 5) * 26, spin = (i % 2 ? 1 : -1) * (200 + i * 12);
+    el.style.background = colors[i % colors.length];
+    b.append(el);
+    el.animate([
+      { transform: 'translate(0, 0) scale(.3)', opacity: 1 },
+      { transform: `translate(${Math.cos(a) * d}px, ${Math.sin(a) * d * 0.55 - 50}px) scale(1) rotate(${spin / 2}deg)`, opacity: 1, offset: 0.65 },
+      { transform: `translate(${Math.cos(a) * d * 1.15}px, ${Math.sin(a) * d * 0.55 + 40}px) scale(.7) rotate(${spin}deg)`, opacity: 0 },
+    ], { duration: 1200, easing: 'cubic-bezier(.22,1,.36,1)' });
+  }
+  host.append(b);
+  setTimeout(() => b.remove(), 1300);
 }
 
 /* ---------- Navigation ---------- */
@@ -542,7 +667,10 @@ function route() {
   else if (view === 'teacher' && id) renderTeacher(id);
   else if (view === 'bank') renderBank();
   else if (view === 'report') renderReport();
+  else if (view === 'class') renderClass();
   else unmount = mountHome(main, S);
+  // Every branch but home sets no unmount, so a bad or unknown URL falls through to home and gets no page theme.
+  if (!unmount) { applyTheme(lv ? PAGE_THEME.level[lv.id - 1] : PAGE_THEME[view]); reveal(); }
   renderNav(lv ? lv.id : view);
   scrollTo(0, 0);
   if (location.hash) main.focus({ preventScroll: true });

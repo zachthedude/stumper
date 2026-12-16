@@ -6,7 +6,7 @@ const W = 640, H = 320, G = 9.8;
 const INK = '#1C2A44', INK2 = '#4A5872', PEN = '#22409A', GRID = '#E4EBF5', LINE = '#C5D1E3';
 const A_FILL = '#1C2A44', B_FILL = '#A8B6CC';
 const labelOn = (fill) => (fill === A_FILL ? '#fff' : INK); // white on dark A, ink on light B: both pass AA
-const FONT = '"Atkinson Hyperlegible", system-ui, sans-serif';
+const FONT = '"Schibsted Grotesk", system-ui, sans-serif';
 const HAND = '"Kalam", "Segoe Print", cursive';
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
 const easeOut = (x) => 1 - (1 - clamp01(x)) ** 3;
